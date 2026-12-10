@@ -43,6 +43,8 @@ class Settings(BaseSettings):
 
     upload_dir: Path = Path("/tmp_uploads")
     max_upload_mb: int = Field(default=50, gt=0)  # hard cap for every plan
+    # Plan pages all Free accounts may read together in 24 hours: a ceiling on the LLM bill.
+    free_daily_global_pages: int = Field(default=200, ge=0)
     # Files still on disk after this many hours were orphaned (e.g. a worker killed mid-task).
     orphan_max_age_hours: int = Field(default=6, gt=0)
 

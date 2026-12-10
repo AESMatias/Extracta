@@ -287,6 +287,19 @@ def refund_usage(db: Session, task_id: str) -> int:
     return pages
 
 
+def free_pages_today(db: Session, now: datetime) -> int:
+    """Plan pages read by Free accounts, all of them together, in the last 24 hours.
+
+    Pages paid with page packs do not count, and neither do accounts on a paid plan.
+    """
+    rows = db.execute(
+        select(UsageEvent.pages - UsageEvent.credits_used, User.plan, User.plan_expires_at)
+        .join(User, User.id == UsageEvent.user_id)
+        .where(UsageEvent.created_at > now - timedelta(hours=24))
+    ).all()
+    return sum(int(pages) for pages, plan, expires in rows if effective_plan(plan, expires, now).id == "free")
+
+
 def pages_in_window(db: Session, user_ids: list[uuid.UUID], since: datetime) -> dict[uuid.UUID, int]:
     rows = db.execute(
         select(UsageEvent.user_id, func.sum(UsageEvent.pages))

@@ -72,6 +72,27 @@ def test_free_plan_allows_two_files_per_upload(harness: Harness, make_pdf: MakeP
     assert response.get_json()["upgrade"] is True
 
 
+def test_free_accounts_share_a_daily_page_ceiling(db_engine: Any, tmp_path: Path, make_pdf: MakePdf) -> None:
+    harness = Harness(tmp_path, free_daily_global_pages=3)
+    ana = harness.signed_up("ana@example.com")
+    assert upload(ana, [pages_pdf(make_pdf, "a.pdf", 2)]).status_code == 202
+    harness.queue.enqueued.clear()
+
+    bea = harness.signed_up("bea@example.com")
+    response = upload(bea, [pages_pdf(make_pdf, "b.pdf", 2)])  # 1 free page left for everyone
+    assert response.status_code == 400
+    assert "only 1 pages left" in response.get_json()["rejected"][0]["error"]
+    assert upload(bea, [pdf(make_pdf, "c.pdf")]).status_code == 202  # the last one
+
+    response = upload(harness.signed_up("cris@example.com"), [pdf(make_pdf, "d.pdf")])
+    assert response.status_code == 429
+    assert "used up for everyone" in response.get_json()["error"]
+
+    # paid accounts neither count nor stop
+    payer = harness.signed_up("dani@example.com", **paid())
+    assert upload(payer, [pages_pdf(make_pdf, "e.pdf", 2)]).status_code == 202
+
+
 def pages_pdf(make_pdf: MakePdf, name: str, pages: int) -> tuple[io.BytesIO, str]:
     return io.BytesIO(make_pdf([f"Page {i} of a longer report." for i in range(pages)]).read_bytes()), name
 

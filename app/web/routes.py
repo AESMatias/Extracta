@@ -84,6 +84,7 @@ def upload() -> Body:
         plan = accounts.current_plan(user, now)
         privileges = accounts.privileges(user, now)
         quota = accounts.usage(db, user, now)
+        free_used = accounts.free_pages_today(db, now) if plan.id == "free" else 0
         user_id = user.id
     if quota.available == 0:
         window = "24 hours" if quota.window_hours <= 24 else "30 days"
@@ -93,6 +94,17 @@ def upload() -> Body:
             next_slot_at=quota.next_slot_at.isoformat() if quota.next_slot_at else None,
             upgrade=True,
         )
+    plan_left = quota.remaining
+    if plan.id == "free":
+        # shortcut: two Free users uploading at the same instant can overshoot by one upload.
+        plan_left = min(plan_left, max(0, settings().free_daily_global_pages - free_used))
+        if plan_left + quota.credits == 0:
+            raise ApiError(
+                429,
+                "Today's free pages are used up for everyone. Try again tomorrow, or buy a page pack.",
+                upgrade=True,
+            )
+    plan_start = plan_left
 
     files = [file for file in request.files.getlist("files") if file.filename]
     if not files:
@@ -111,7 +123,7 @@ def upload() -> Body:
     config = settings()
     max_bytes = min(int(privileges["max_file_mb"]), config.max_upload_mb) * 1024 * 1024
     max_pages = int(privileges["max_pages_per_pdf"])
-    plan_left, credits_left = quota.remaining, quota.credits
+    credits_left = quota.credits
     accepted: list[dict[str, str | int]] = []
     charges: list[accounts.Charge] = []
     rejected: list[dict[str, str]] = []
@@ -174,7 +186,7 @@ def upload() -> Body:
         "rejected": rejected,
         "usage": {
             "pages": used_pages,
-            "used": quota.used + (quota.remaining - plan_left),
+            "used": quota.used + (plan_start - plan_left),
             "limit": quota.limit,
             "credits": credits_left,
         },
