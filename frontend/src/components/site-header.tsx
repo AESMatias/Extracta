@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 import { Logo } from "./logo";
-import { Byline, LanguageSwitch, ThemeToggle } from "./preferences";
+import { LanguageSwitch, ThemeToggle } from "./preferences";
 import { Button, ButtonLink } from "./ui";
 
 /** Classes for a nav item whose hover slides a slanted block behind it and flips its color. */
@@ -92,8 +92,6 @@ export function SiteHeader() {
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6" aria-label="Main">
         <div className="flex items-center gap-4">
           <Logo travel />
-          <span className="hidden h-7 w-px bg-slate-200 lg:block dark:bg-slate-800" aria-hidden />
-          <Byline className="hidden lg:inline-flex" />
         </div>
 
         <div className="hidden items-center gap-0.5 md:flex">
@@ -180,7 +178,6 @@ export function SiteHeader() {
             )}
           </div>
           <div className="mt-8 flex flex-col items-center gap-4 border-t border-slate-200/70 pt-6 dark:border-slate-800">
-            <Byline />
             <LanguageSwitch />
           </div>
         </div>
